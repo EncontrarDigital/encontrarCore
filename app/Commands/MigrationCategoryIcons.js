@@ -55,7 +55,7 @@ class MigrationCategoryIconsCommand extends Command {
 
     // Obter lista de arquivos
     const files = fs.readdirSync(assetsDir)
-      .filter(f => f.endsWith('.png') || f.endsWith('.svg'))
+      .filter(f => f.endsWith('.png') || f.endsWith('.svg') || f.endsWith('.jpeg') || f.endsWith('.jpg'))
 
     this.info(`✓ Encontrados ${files.length} arquivos de ícone\n`)
 
@@ -73,6 +73,7 @@ class MigrationCategoryIconsCommand extends Command {
       'black_friday.png': 'black_friday',
       'box.png': 'various',
       'brinquedos.png': 'toys',
+      'christmas_items.jpeg': 'christmas_items',
       'cuidados pessoais.png': 'personal_care',
       'cuidados-pessoais.png': 'personal_care',
       'drink_foods.png': 'drink_foods',
@@ -118,8 +119,10 @@ class MigrationCategoryIconsCommand extends Command {
       try {
         // Ler arquivo
         const fileBuffer = fs.readFileSync(filePath)
-        const mimeType = file.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
-        const uploadPath = `categories/${Date.now()}-${categorySlug}.${file.endsWith('.svg') ? 'svg' : 'png'}`
+        const extension = file.split('.').pop().toLowerCase()
+        const mimeType = extension === 'svg' ? 'image/svg+xml' : 
+                        extension === 'png' ? 'image/png' : 'image/jpeg'
+        const uploadPath = `categories/${Date.now()}-${categorySlug}.${extension}`
 
         // Upload para Supabase
         this.info(`⏳ Fazendo upload: ${file}...`)
