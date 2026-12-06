@@ -25,7 +25,8 @@ class Faq extends Model {
       'answer_en',
       'category',
       'order',
-      'is_active'
+      'is_active',
+      'visible'
     ]
   }
 

@@ -82,7 +82,8 @@ class FaqController {
         'answer_en',
         'category',
         'order',
-        'is_active'
+        'is_active',
+        'visible'
       ])
 
       const faq = await FaqService.createFaq(data)
@@ -115,7 +116,8 @@ class FaqController {
         'answer_en',
         'category',
         'order',
-        'is_active'
+        'is_active',
+        'visible'
       ])
 
       const faq = await FaqService.updateFaq(id, data)
