@@ -11,6 +11,7 @@ module.exports = (ApiRoute, Route) => {
     Route.get('/category/:category', 'FaqController.getByCategory')
     
     // Rotas administrativas (requerem autenticação e role admin/manager)
+    Route.get('/admin/list', 'FaqController.adminIndex').middleware(['auth', 'role:admin,manager'])
     Route.post('/', 'FaqController.store').middleware(['auth', 'role:admin,manager'])
     Route.put('/:id', 'FaqController.update').middleware(['auth', 'role:admin,manager'])
     Route.delete('/:id', 'FaqController.destroy').middleware(['auth', 'role:admin,manager'])

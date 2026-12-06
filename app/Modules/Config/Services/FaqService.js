@@ -5,6 +5,18 @@ const TranslationHelper = use('App/Helpers/TranslationHelper')
 
 class FaqService {
   /**
+   * Todas as FAQs (ativas e inativas) sem tradução, para o Admin
+   * @returns {Promise<Array>}
+   */
+  async getAllFaqsForAdmin() {
+    const faqs = await Faq.query()
+      .orderBy('category', 'asc')
+      .orderBy('order', 'asc')
+      .fetch()
+    return faqs.toJSON()
+  }
+
+  /**
    * Get all active FAQs grouped by category
    * @param {string} locale - Language locale (pt or en)
    * @returns {Promise<Object>}

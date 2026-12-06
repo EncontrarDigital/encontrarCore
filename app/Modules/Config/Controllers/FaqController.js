@@ -7,6 +7,19 @@ class FaqController {
    * Get all FAQs grouped by category
    * GET /api/faqs
    */
+  /**
+   * Lista completa para o Admin (ativas e inativas, todos os campos)
+   * GET /api/faqs/admin/list
+   */
+  async adminIndex({ response }) {
+    try {
+      const faqs = await FaqService.getAllFaqsForAdmin()
+      return response.status(200).json({ success: true, data: faqs })
+    } catch (error) {
+      return response.status(500).json({ success: false, message: 'Error fetching FAQs', error: error.message })
+    }
+  }
+
   async index({ request, response }) {
     try {
       const locale = request.locale || 'pt'
