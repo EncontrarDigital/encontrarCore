@@ -39,7 +39,9 @@ module.exports = {
     'https://admin.encontrarshopping.com',
     'https://encontrarshopping.com',
     'https://www.encontrarshopping.com',
-    'https://www.admin.encontrarshopping.com'
+    'https://www.admin.encontrarshopping.com',
+    // Origens extra por ambiente (ex.: staging), separadas por vírgula
+    ...(process.env.CORS_EXTRA_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean)
   ];
   
   const isAllowed = allowedOrigins.includes(currentOrigin);
