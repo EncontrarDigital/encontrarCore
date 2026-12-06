@@ -8,6 +8,15 @@ class Faq extends Model {
     return 'faqs'
   }
 
+  // A tabela foi criada pelo Nest (TypeORM): colunas created/updated
+  static get createdAtColumn() {
+    return 'created'
+  }
+
+  static get updatedAtColumn() {
+    return 'updated'
+  }
+
   static get fillable() {
     return [
       'question',
@@ -16,7 +25,8 @@ class Faq extends Model {
       'answer_en',
       'category',
       'order',
-      'is_active'
+      'is_active',
+      'visible'
     ]
   }
 

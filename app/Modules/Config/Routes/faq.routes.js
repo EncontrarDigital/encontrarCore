@@ -10,9 +10,10 @@ module.exports = (ApiRoute, Route) => {
     Route.get('/categories/list', 'FaqController.getCategories')
     Route.get('/category/:category', 'FaqController.getByCategory')
     
-    // Rotas administrativas (requerem autenticação)
-    Route.post('/', 'FaqController.store').middleware(['auth'])
-    Route.put('/:id', 'FaqController.update').middleware(['auth'])
-    Route.delete('/:id', 'FaqController.destroy').middleware(['auth'])
+    // Rotas administrativas (requerem autenticação e role admin/manager)
+    Route.get('/admin/list', 'FaqController.adminIndex').middleware(['auth', 'role:admin,manager'])
+    Route.post('/', 'FaqController.store').middleware(['auth', 'role:admin,manager'])
+    Route.put('/:id', 'FaqController.update').middleware(['auth', 'role:admin,manager'])
+    Route.delete('/:id', 'FaqController.destroy').middleware(['auth', 'role:admin,manager'])
   }, 'faqs').namespace('App/Modules/Config/Controllers')
 }
