@@ -26,11 +26,9 @@
       
       let query = new ProductsRepository()
       .findAll(search, options) 
-      .where(function () {
-        if (options.isVisible) {
-          this.where('visible', true)
-        }
-      })
+      // público: só produtos visíveis E aprovados (o parâmetro isVisible deixou de permitir ver ocultos)
+      .where('visible', true)
+      .where('approval_status', 'approved')
       .where('is_deleted', 0)
       .with('photos')
       
@@ -131,9 +129,8 @@
       .where(function () {
         this.whereIn('categories_products_products.categoriesId', targetCategoryIds)
         this.where('products.is_deleted', 0)
-        if (options.isVisible) {
-          this.where('products.visible', true)
-        }
+        this.where('products.visible', true)
+        this.where('products.approval_status', 'approved')
       })
       .with('photos')
       
@@ -199,11 +196,14 @@
        ? ModelPayload.description 
        : '-';
      
+     const { approval_status, rejection_reason, approved_by_id, approved_at, approvalStatus, ...payload } = ModelPayload || {};
      return await new ProductsRepository().create({
-       ...ModelPayload,
+       ...payload,
        description: description,
        price: price,
        shopId: ShopId,
+       // produtos criados pelos lojistas (Partner) ficam à espera de aprovação no admin
+       approval_status: 'pending',
       });  
     }
     
@@ -233,7 +233,11 @@
      return product;
     }
 
-    async getProductsByShop(filters, ShopId) {
+    /**
+     * @param ownerView true quando é o próprio lojista (ou admin) a ver a loja: mostra também
+     *                  os produtos por aprovar/rejeitados. Para os outros, só os públicos.
+     */
+    async getProductsByShop(filters, ShopId, ownerView = false) {
 
       const search = filters.input("search");
       const locale = filters.locale || 'pt';
@@ -253,7 +257,10 @@
         .where(function () {
           this.where('shopId', ShopId)
           this.where('is_deleted', 0)
-          if (options.isVisible) {
+          if (!ownerView) {
+            this.where('visible', true)
+            this.where('approval_status', 'approved')
+          } else if (options.isVisible) {
             this.where('visible', true)
           }
         })
@@ -307,9 +314,8 @@
         .where(function () {
           this.where('categories.slug', slug)
           this.where('products.is_deleted', 0)
-          if (options.isVisible) {
-            this.where('products.visible', true)
-          }
+          this.where('products.visible', true)
+          this.where('products.approval_status', 'approved')
         })
         .with('photos')
       
@@ -355,7 +361,9 @@
      * @returns
      */
     async updatedProducts(Id, ModelPayload) {
-      return await new ProductsRepository().update(Id, ModelPayload);
+      // o estado de aprovação só muda no admin (Nest /products-approval), nunca pelo lojista
+      const { approval_status, rejection_reason, approved_by_id, approved_at, approvalStatus, shopId, ...payload } = ModelPayload || {};
+      return await new ProductsRepository().update(Id, payload);
     } 
   
     /**
