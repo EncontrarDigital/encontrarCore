@@ -26,7 +26,8 @@ class AdminController{
       const UserId = auth.user.id;
       const shop = await new ShopService().findShopByUserId(UserId)
       const shopId = shop.id;
-      const data = await new ProductsService().getProductsByShop(filters, shopId);
+      // é a loja do próprio lojista: vê também os produtos por aprovar e rejeitados (com o estado)
+      const data = await new ProductsService().getProductsByShop(filters, shopId, true);
       
       // Converter lastPage para número de forma robusta
       let lastPageValue = data.lastPage || data.pages?.total || 1;

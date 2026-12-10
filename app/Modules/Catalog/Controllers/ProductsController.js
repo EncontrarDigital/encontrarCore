@@ -6,6 +6,25 @@
 /** @typedef {import('@adonisjs/framework/src/View')} View */
 const ProductsService = use('App/Modules/Catalog/Services/ProductsService')
 const TranslationHelper = use('App/Helpers/TranslationHelper')
+const ShopService = use('App/Modules/Catalog/Services/ShopService')
+
+/** true se quem pede é admin/manager ou o lojista dono da loja (rota pode não exigir login). */
+async function isOwnerOrStaff (auth, shopId) {
+  let user = null
+  try {
+    user = auth.user || (await auth.getUser())
+  } catch (e) {
+    return false
+  }
+  if (!user) return false
+  if (['admin', 'manager'].includes(user.role)) return true
+  try {
+    const shop = await new ShopService().findShopByUserId(user.id)
+    return !!shop && String(shop.id) === String(shopId)
+  } catch (e) {
+    return false
+  }
+}
 /**
  * Resourceful controller for interacting with icttrunkouts
  */
@@ -86,13 +105,19 @@ class ProductsController{
    * @param {Response} ctx.response
    
    */
-  async show ({ params, request, response  }) {
+  async show ({ params, request, response, auth }) {
     const Id = params.id;
     const locale = request.locale || 'pt';
     
     const data = await new ProductsService().findProductsById(Id);
     
     if (!data) {
+      return response.notFound({ message: 'Product not found' });
+    }
+
+    // produto oculto, por aprovar ou rejeitado: só o lojista dono ou a equipa o veem
+    const isPublic = data.visible && (data.approval_status || 'approved') === 'approved';
+    if (!isPublic && !(await isOwnerOrStaff(auth, data.shopId))) {
       return response.notFound({ message: 'Product not found' });
     }
     
@@ -153,11 +178,12 @@ class ProductsController{
     }
   } 
 
-  async getProductsByShop ({ params, request, response }) {
+  async getProductsByShop ({ params, request, response, auth }) {
     try {
       const filters = request;
       const shopId = params.id;
-      const data = await new ProductsService().getProductsByShop(filters, shopId);
+      const ownerView = await isOwnerOrStaff(auth, shopId);
+      const data = await new ProductsService().getProductsByShop(filters, shopId, ownerView);
       
       // Converter lastPage para número de forma robusta
       let lastPageValue = data.lastPage || data.pages?.total || 1;
@@ -225,10 +251,18 @@ class ProductsController{
    * @param {Request} ctx.request
    * @param {Response} ctx.response
    */
-  async update ({ params, request, response }) {
+  async update ({ params, request, response, auth }) {
     try {
       const ModelPayload = request.all();
       const Id = params.id;
+      // só o lojista dono do produto (ou a equipa) pode alterá-lo
+      const current = await new ProductsService().findProductsById(Id);
+      if (!current) {
+        return response.notFound({ message: 'Product not found' });
+      }
+      if (!(await isOwnerOrStaff(auth, current.shopId))) {
+        return response.forbidden({ message: 'Sem permissão para alterar este produto' });
+      }
       const data = await new ProductsService().updatedProducts(Id, ModelPayload);
       
       // Garantir que data é um objeto simples
