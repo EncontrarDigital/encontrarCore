@@ -205,6 +205,9 @@ class OrderFactory {
       if (!paymentMethod) {
         throw new Error('Método de pagamento não encontrado')
       }
+      if (String(paymentMethod.name || '').toLowerCase() === 'wipay') {
+        throw new Error('O pagamento online ainda não está disponível na app. Escolhe outro método.')
+      }
 
       // Criar registo em order_payments via Repository
       const paymentPayload = {
