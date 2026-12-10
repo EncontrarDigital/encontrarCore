@@ -109,6 +109,11 @@ class OrderFactory {
           throw new Error(`Produto ${itemData.product_id} não encontrado`)
         }
 
+        // só se vendem produtos visíveis e aprovados pela equipa Encontrar
+        if (!product.visible || (product.approval_status || 'approved') !== 'approved') {
+          throw new Error(`O produto "${product.name}" não está disponível`)
+        }
+
         // Validar stock
         if (product.stock < itemData.quantity) {
           throw new Error(`Stock insuficiente para "${product.name}". Disponível: ${product.stock}`)
@@ -199,6 +204,9 @@ class OrderFactory {
 
       if (!paymentMethod) {
         throw new Error('Método de pagamento não encontrado')
+      }
+      if (String(paymentMethod.name || '').toLowerCase() === 'wipay') {
+        throw new Error('O pagamento online ainda não está disponível na app. Escolhe outro método.')
       }
 
       // Criar registo em order_payments via Repository
