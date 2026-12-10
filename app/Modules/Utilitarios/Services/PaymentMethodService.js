@@ -16,6 +16,8 @@
       let query = new PaymentMethodRepository()
         .findAll(options.search, options) 
         .where(function () {})//.where('is_deleted', 0)
+        // a WiPay (pagamento online) só existe no website (Nest); as apps ainda não a suportam
+        .whereRaw("LOWER(name) <> 'wipay'")
       return query.paginate(options.page, options.perPage || 10);
     }
     /**
