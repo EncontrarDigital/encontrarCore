@@ -11,6 +11,9 @@ const AddressRepository = use("App/Modules/Utilitarios/Repositories/AddressesRep
 
 class OrderFactory {
   async create (orderData, userId, trx, request = null) {
+    // 0. Método de pagamento disponível? (antes de gravar a entrega)
+    await this._assertPaymentMethodAvailable(orderData.payment)
+
     // 1. Validar entrega   
     const delivery = await this._validateAndProcessDelivery(orderData.delivery)
 
@@ -188,6 +191,29 @@ class OrderFactory {
     }
 
     /**
+     * Recusa métodos inexistentes, a WiPay e os desligados para as apps, sem gravar nada
+     * @private
+     */
+    async _assertPaymentMethodAvailable(paymentData) {
+      if (!paymentData || !paymentData.methodId) {
+        throw new Error('Método de pagamento é obrigatório')
+      }
+      const paymentMethod = await new PaymentMethodRepository()
+        .findAll('', { searchBy: 'id' })
+        .where('id', paymentData.methodId)
+        .first()
+      if (!paymentMethod) {
+        throw new Error('Método de pagamento não encontrado')
+      }
+      if (String(paymentMethod.name || '').toLowerCase() === 'wipay') {
+        throw new Error('O pagamento online ainda não está disponível na app. Escolhe outro método.')
+      }
+      if (paymentMethod.enabled_app === false) {
+        throw new Error('Este método de pagamento está temporariamente indisponível. Escolhe outro método.')
+      }
+    }
+
+    /**
      * Validar e processar método de pagamento
      * @private
      */
@@ -207,6 +233,9 @@ class OrderFactory {
       }
       if (String(paymentMethod.name || '').toLowerCase() === 'wipay') {
         throw new Error('O pagamento online ainda não está disponível na app. Escolhe outro método.')
+      }
+      if (paymentMethod.enabled_app === false) {
+        throw new Error('Este método de pagamento está temporariamente indisponível. Escolhe outro método.')
       }
 
       // Criar registo em order_payments via Repository
