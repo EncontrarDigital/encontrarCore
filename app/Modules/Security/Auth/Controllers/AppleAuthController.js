@@ -8,6 +8,56 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const https = require('https');
 
+
+const APPLE_ISSUER = 'https://appleid.apple.com';
+const APPLE_KEYS_URL = 'https://appleid.apple.com/auth/keys';
+let appleKeysCache = { keys: [], fetchedAt: 0 };
+
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    https
+      .get(url, { timeout: 5000 }, (res) => {
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (e) {
+            reject(e);
+          }
+        });
+      })
+      .on('error', reject)
+      .on('timeout', function () {
+        this.destroy(new Error('timeout'));
+      });
+  });
+}
+
+async function appleKey(kid) {
+  const fresh = Date.now() - appleKeysCache.fetchedAt < 60 * 60 * 1000;
+  let key = fresh && appleKeysCache.keys.find((k) => k.kid === kid);
+  if (!key) {
+    const data = await fetchJson(APPLE_KEYS_URL);
+    appleKeysCache = { keys: (data && data.keys) || [], fetchedAt: Date.now() };
+    key = appleKeysCache.keys.find((k) => k.kid === kid);
+  }
+  if (!key) throw new Error('chave da Apple desconhecida');
+  return crypto.createPublicKey({ key, format: 'jwk' }).export({ type: 'spki', format: 'pem' });
+}
+
+/** Valida o identityToken: assinatura RS256 da Apple, emissor, audiência (bundle id da app) e validade */
+async function verifyAppleIdentityToken(identityToken) {
+  const decoded = jwt.decode(identityToken, { complete: true });
+  if (!decoded || !decoded.header || !decoded.header.kid) throw new Error('token mal formado');
+  const pem = await appleKey(decoded.header.kid);
+  const audiences = (Env.get('APPLE_CLIENT_IDS', 'co.ao.encontrarMobileApp') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return jwt.verify(identityToken, pem, { algorithms: ['RS256'], issuer: APPLE_ISSUER, audience: audiences });
+}
+
 /**
  * Controller para autenticação com Apple
  * Endpoint: POST /api/auth/apple
@@ -33,13 +83,9 @@ class AppleAuthController {
       deviceType: device_type
     });
 
-    // Prioritize identityToken, fallback to authorizationCode
-    const appleToken = identityToken || authorizationCode;
-
-    if (!appleToken) {
-      return response.badRequest({
-        message: 'identityToken ou authorizationCode é obrigatório'
-      });
+    // Só o identityToken (JWT assinado pela Apple) prova a identidade; o email do corpo do pedido não conta
+    if (!identityToken) {
+      return response.badRequest({ message: 'identityToken é obrigatório' });
     }
 
     if (!userId) {
@@ -49,39 +95,27 @@ class AppleAuthController {
     }
 
     try {
-      // 1. Verificar token com Apple
-      console.log('🔍 [APPLE AUTH] Verificando token com Apple...');
-      
-      let userEmail = email;
-      let userGivenName = givenName;
-      let userFamilyName = familyName;
-
-      // Se temos identityToken, tentar extrair informações dele
-      if (identityToken) {
-        try {
-          const decoded = jwt.decode(identityToken);
-          console.log('📦 [APPLE AUTH] Token decodificado:', {
-            email: decoded.email,
-            sub: decoded.sub
-          });
-
-          // Apple só envia email na primeira vez que o usuário faz login
-          if (decoded.email && !userEmail) {
-            userEmail = decoded.email;
-          }
-          
-          // Verificar se o sub (subject) do token corresponde ao userId
-          if (decoded.sub !== userId) {
-            console.error('❌ [APPLE AUTH] Mismatch entre userId e token sub');
-            return response.unauthorized({
-              message: 'Token inválido: userId não corresponde ao token'
-            });
-          }
-        } catch (decodeError) {
-          console.warn('⚠️  [APPLE AUTH] Não foi possível decodificar o token:', decodeError.message);
-          // Continuar com os dados fornecidos
-        }
+      // 1. Verificar a assinatura do token com as chaves públicas da Apple (iss, aud, exp)
+      let claims;
+      try {
+        claims = await verifyAppleIdentityToken(identityToken);
+      } catch (verifyError) {
+        console.warn('⚠️  [APPLE AUTH] Token da Apple rejeitado:', verifyError.message);
+        return response.unauthorized({ message: 'Token da Apple inválido ou expirado' });
       }
+
+      if (claims.sub !== userId) {
+        return response.unauthorized({ message: 'Token inválido: userId não corresponde ao token' });
+      }
+
+      // Email só do token verificado (a Apple inclui-o em cada login quando o utilizador o partilhou)
+      const tokenEmailVerified = claims.email_verified === true || claims.email_verified === 'true';
+      if (!claims.email || !tokenEmailVerified) {
+        return response.badRequest({ message: 'A conta Apple não partilhou um email verificado' });
+      }
+      const userEmail = String(claims.email).toLowerCase();
+      const userGivenName = givenName;
+      const userFamilyName = familyName;
 
       // 2. Verificar se usuário existe pelo email (se disponível)
       let user = null;
