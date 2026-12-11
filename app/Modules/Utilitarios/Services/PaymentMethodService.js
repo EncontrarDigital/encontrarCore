@@ -18,6 +18,8 @@
         .where(function () {})//.where('is_deleted', 0)
         // a WiPay (pagamento online) só existe no website (Nest); as apps ainda não a suportam
         .whereRaw("LOWER(name) <> 'wipay'")
+        // desligado para as apps no admin (coluna enabled_app)
+        .where('enabled_app', true)
       return query.paginate(options.page, options.perPage || 10);
     }
     /**
