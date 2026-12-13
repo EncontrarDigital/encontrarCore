@@ -189,7 +189,10 @@
      const shop = await new ShopService().findShopByUserId(UserId)
      const ShopId = shop.id;
      const purchasePrice = ModelPayload.purchasePrice;
-     const price = Math.round(ModelPayload.price) || await this.calculatePrice(purchasePrice)
+     // o preço de venda é sempre compra + margem da loja (ou a global): a margem é decidida pela plataforma
+     const price = purchasePrice > 0
+       ? await this.calculatePrice(purchasePrice, ShopId)
+       : Math.round(ModelPayload.price) || 0
      
      // Tratar description vazia - converter para string com valor padrão
      const description = ModelPayload.description && ModelPayload.description.trim() !== '' 
@@ -207,12 +210,26 @@
       });  
     }
     
-    async calculatePrice(purchasePrice, profitMargin = 0) {
-      const comissao = await Database.table('settings').where('name', 'Comissão').first();
-      if (comissao) {
-        profitMargin = comissao.value;
+    /**
+     * Margem em vigor: a da loja (shops.commission_pct) ou, se vazia, o setting global "Comissão" (10% se faltar).
+     * A mesma fórmula existe no Nest (catalog/shops/margin/shop-margin.ts): manter as duas iguais.
+     */
+    async marginFor(ShopId) {
+      if (ShopId) {
+        const shop = await Database.table('shops').where('id', ShopId).select('commission_pct').first();
+        if (shop && shop.commission_pct !== null && shop.commission_pct !== undefined) {
+          return Number(shop.commission_pct);
+        }
       }
-      return purchasePrice + Math.round((purchasePrice * (profitMargin / 100)));
+      const comissao = await Database.table('settings').where('name', 'Comissão').first();
+      const value = comissao ? Number(comissao.value) : NaN;
+      return Number.isFinite(value) && value >= 0 ? value : 10;
+    }
+
+    async calculatePrice(purchasePrice, ShopId = null) {
+      const base = Number(purchasePrice) || 0;
+      const profitMargin = await this.marginFor(ShopId);
+      return Math.round(base * (1 + profitMargin / 100));
     }
     
     
@@ -363,6 +380,11 @@
     async updatedProducts(Id, ModelPayload) {
       // o estado de aprovação só muda no admin (Nest /products-approval), nunca pelo lojista
       const { approval_status, rejection_reason, approved_by_id, approved_at, approvalStatus, shopId, ...payload } = ModelPayload || {};
+      // preço de compra alterado → preço de venda volta a ser compra + margem da loja
+      if (payload.purchasePrice !== undefined && Number(payload.purchasePrice) > 0) {
+        const current = await Database.table('products').where('id', Id).select('shopId').first();
+        payload.price = await this.calculatePrice(payload.purchasePrice, current ? current.shopId : null);
+      }
       return await new ProductsRepository().update(Id, payload);
     } 
   
