@@ -71,7 +71,7 @@
           
           return {
             ...cleaned,
-            iconUrl: cat.iconUrl || null
+            iconUrl: category.icon_path ? this.getIconUrl(category.icon_path) : null
           };
         });
         
@@ -137,7 +137,7 @@
       
       return {
         ...cleaned,
-        iconUrl: category.iconUrl || null
+        iconUrl: category.icon_path ? this.getIconUrl(category.icon_path) : null
       };
     }
 
@@ -349,7 +349,7 @@
       const categoryJson = category.toJSON();
       return {
         ...categoryJson,
-        iconUrl: category.iconUrl || null
+        iconUrl: category.icon_path ? this.getIconUrl(category.icon_path) : null
       };
     }
 
