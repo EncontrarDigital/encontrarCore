@@ -2,6 +2,7 @@
 
 /** @type {typeof import('@adonisjs/lucid/src/Lucid/Model')} */
 const Model = use('Model')
+const { mediaUrl } = require('../../../Helpers/MediaUrl')
 
 class Photo extends Model {
   static boot() {
@@ -19,6 +20,19 @@ class Photo extends Model {
 
   static get table() {
     return 'photos'
+  }
+
+  /** Endereços completos (os clientes usam estes, nunca montam o endereço) */
+  static get computed() {
+    return ['url', 'thumbnailUrl']
+  }
+
+  getUrl({ path }) {
+    return mediaUrl(path)
+  }
+
+  getThumbnailUrl({ path, thumbnailPath }) {
+    return mediaUrl(thumbnailPath) || mediaUrl(path)
   }
 
   static get createdAtColumn() {

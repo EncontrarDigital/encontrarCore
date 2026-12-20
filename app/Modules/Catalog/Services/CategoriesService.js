@@ -260,10 +260,7 @@
     getIconUrl(iconPath) {
       if (!iconPath) return null;
       
-      const Env = use('Env');
-      const supabaseUrl = Env.get('SUPABASE_URL');
-      const bucket = Env.get('SUPABASE_BUCKET', 'uploads');
-      return `${supabaseUrl}/storage/v1/object/public/${bucket}/${iconPath}`;
+      return require('../../../Helpers/MediaUrl').mediaUrl(iconPath);
     }
 
 
