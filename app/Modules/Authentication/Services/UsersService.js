@@ -45,7 +45,7 @@
     }
 
     async findUsersByEmail(Email, role = null, includeDeleted = false) {
-      const selectColumn = '"id", "firstName", "lastName", "email", "role", "registered" as created_at, "default_phone", "default_payment", "default_city", "default_address", "password", "is_deleted", "profile_photo_url"';
+      const selectColumn = '"id", "firstName", "lastName", "email", "role", "registered" as created_at, "default_phone", "default_payment", "default_city", "default_address", "password", "is_deleted", "profile_photo_url", COALESCE("is_blocked", false) as "is_blocked"';
       return await new UsersRepository().findAll(null, {}, selectColumn) 
        .where(function () {
           if (!includeDeleted) {

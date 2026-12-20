@@ -47,7 +47,7 @@ const globalMiddleware = [
 |
 */
 const namedMiddleware = {
-  auth: 'Adonis/Middleware/Auth',
+  auth: 'App/Middleware/AuthActive', // Adonis Auth + recusa contas bloqueadas
   role: 'App/Middleware/Role',
   guest: 'Adonis/Middleware/AllowGuestOnly',
   is: 'Adonis/Acl/Is',
