@@ -15,9 +15,7 @@ class SplashScreenService {
    * Obter URL pública do Supabase
    */
   getPublicUrl(path) {
-    const supabaseUrl = Env.get('SUPABASE_URL')
-    const bucket = Env.get('SUPABASE_BUCKET', 'uploads')
-    return `${supabaseUrl}/storage/v1/object/public/${bucket}/${path}`
+    return require('../../../Helpers/MediaUrl').mediaUrl(path)
   }
 
   /**
