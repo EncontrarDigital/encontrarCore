@@ -27,4 +27,19 @@ function sendBlocked (response) {
   })
 }
 
-module.exports = { ACCOUNT_BLOCKED_CODE, ACCOUNT_BLOCKED_MESSAGE, isBlockedUser, sendBlocked }
+/**
+ * Token de uma conta bloqueada: 401 com "token inválido" na mensagem, para as apps já publicadas
+ * tratarem como sessão expirada e terminarem a sessão.
+ */
+function sendBlockedSession (response) {
+  return response.status(401).json({
+    statusCode: 401,
+    code: ACCOUNT_BLOCKED_CODE,
+    title: ACCOUNT_BLOCKED_TITLE,
+    message: 'Conta bloqueada: token inválido. Contacte o apoio ao cliente.',
+    error: ACCOUNT_BLOCKED_MESSAGE,
+    data: null
+  })
+}
+
+module.exports = { ACCOUNT_BLOCKED_CODE, ACCOUNT_BLOCKED_MESSAGE, isBlockedUser, sendBlocked, sendBlockedSession }

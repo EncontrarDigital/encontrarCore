@@ -1,6 +1,6 @@
 'use strict'
 
-const { isBlockedUser, sendBlocked } = use('App/Helpers/AccountStatus')
+const { isBlockedUser, sendBlockedSession } = use('App/Helpers/AccountStatus')
 
 /**
  * O `auth` das rotas: o middleware de autenticação do Adonis e, depois dele,
@@ -20,7 +20,7 @@ class AuthActive {
       }
       await next()
     }, schemes)
-    if (blocked) sendBlocked(ctx.response)
+    if (blocked) sendBlockedSession(ctx.response)
   }
 }
 
