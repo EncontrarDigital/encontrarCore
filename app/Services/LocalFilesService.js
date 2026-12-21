@@ -7,6 +7,7 @@ const Env = use('Env')
 const SettingsService = use('App/Services/SettingsService')
 const axios = require('axios')
 const { ObjectStorage, s3ConfigFromEnv } = require('./ObjectStorage')
+const { mediaUrl } = require('../Helpers/MediaUrl')
 
 // Adicione esta linha
 global.Headers = require('node-fetch').Headers;
@@ -72,6 +73,18 @@ class LocalFilesService {
    * @returns {Promise<Buffer|null>} File buffer or null if error
    */
   async getPhoto(path) {
+    // Ler pelo domínio público (Cloudflare: cache + cópia permanente). Ir direto ao B2 a cada
+    // visualização esgota o limite diário de leituras do plano.
+    if (String(process.env.MEDIA_PUBLIC_BASE_URL || '').trim()) {
+      try {
+        const res = await axios.get(mediaUrl(path), { responseType: 'arraybuffer', timeout: 10000, validateStatus: () => true })
+        if (res.status === 200) return res.data
+        if (res.status === 404) return null
+        console.warn(`Imagem ${path}: ${res.status} no domínio de media`)
+      } catch (error) {
+        console.warn(`Imagem ${path}: ${error.message}`)
+      }
+    }
     if (this.s3) {
       try {
         const data = await this.s3.get(path)
