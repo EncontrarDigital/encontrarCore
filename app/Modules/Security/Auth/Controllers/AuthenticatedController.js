@@ -6,6 +6,7 @@
 
 const AuthenticatedRepository = use('App/Modules/Security/Auth/Repositories/AuthenticatedRepository')
 const User = use('App/Modules/Security/Users/Models/User')
+const { isBlockedUser, sendBlocked } = use('App/Helpers/AccountStatus')
 
 /**
  * Resourceful controller for interacting with authenticateds
@@ -39,6 +40,11 @@ class AuthenticatedController {
       return response.unauthorized({
         message: 'Credenciais inválidas',
       });
+    }
+
+    // Conta bloqueada pelo admin
+    if (isBlockedUser(user)) {
+      return sendBlocked(response);
     }
 
     // Verificar se o utilizador tem a role "sales"

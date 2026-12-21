@@ -2,6 +2,7 @@
 
 const { OAuth2Client } = require('google-auth-library');
 const UsersService = use('App/Modules/Authentication/Services/UsersService');
+const { isBlockedUser, sendBlocked } = use('App/Helpers/AccountStatus');
 const DeviceTokenService = use('App/Modules/Authentication/Services/DeviceTokenService');
 const Env = use('Env');
 const Hash = use('Hash');
@@ -91,6 +92,12 @@ class GoogleAuthController {
 
       // 2. Verificar se usuário existe (incluindo contas deletadas)
       let user = await new UsersService().findUsersByEmail(payload.email, null, true);
+
+      // Conta bloqueada pelo admin: não entra nem reativa
+      if (isBlockedUser(user)) {
+        console.log('⛔ [GOOGLE AUTH] Conta bloqueada:', user.id);
+        return sendBlocked(response);
+      }
 
       if (user) {
         // Se a conta foi deletada, reativar

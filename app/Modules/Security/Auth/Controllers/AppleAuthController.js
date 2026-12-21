@@ -1,6 +1,7 @@
 'use strict'
 
 const UsersService = use('App/Modules/Authentication/Services/UsersService');
+const { isBlockedUser, sendBlocked } = use('App/Helpers/AccountStatus');
 const DeviceTokenService = use('App/Modules/Authentication/Services/DeviceTokenService');
 const Env = use('Env');
 const Hash = use('Hash');
@@ -132,6 +133,12 @@ class AppleAuthController {
         
         // Aqui você poderia implementar uma busca por Apple ID se tiver uma tabela separada
         // Por enquanto, vamos assumir que é um novo usuário
+      }
+
+      // Conta bloqueada pelo admin: não entra nem reativa
+      if (isBlockedUser(user)) {
+        console.log('⛔ [APPLE AUTH] Conta bloqueada:', user.id);
+        return sendBlocked(response);
       }
 
       if (user) {

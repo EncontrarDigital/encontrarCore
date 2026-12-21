@@ -4,6 +4,7 @@ const NotFoundException = use("App/Exceptions/NotFoundException");
 const DeviceToken = use('App/Models/DeviceToken');      
 const DeviceTokenService = use('App/Modules/Authentication/Services/DeviceTokenService')
 const Database = use("Database");
+const { isBlockedUser, sendBlocked } = use("App/Helpers/AccountStatus");
 
 class AuthenticatedRepository {
   constructor() { }
@@ -27,6 +28,9 @@ class AuthenticatedRepository {
     try{
       // Obter o user_id ANTES de fazer login
       const user = await new UsersService().findUsersByEmail(email);
+      if (isBlockedUser(user)) {
+        return sendBlocked(response);
+      }
       
       console.log('👤 Usuário encontrado:', {
         userId: user?.id,
@@ -60,6 +64,10 @@ class AuthenticatedRepository {
       const existingUser = await new UsersService().findUsersByEmail(requestPayload.email, null, true);
 
       if (existingUser) {
+        // Conta bloqueada pelo admin: nem reativa nem cria outra com o mesmo email
+        if (isBlockedUser(existingUser)) {
+          return sendBlocked(response);
+        }
         // Se a conta foi deletada, reativar
         if (existingUser.is_deleted) {
           console.log('♻️  Reativando conta deletada:', {
@@ -195,6 +203,7 @@ class AuthenticatedRepository {
 
     delete responseAdapter.user.password;
     delete responseAdapter.user.is_deleted;
+    delete responseAdapter.user.is_blocked;
     delete responseAdapter.user.created_at;
     delete responseAdapter.user.role;
     delete responseAdapter.user.updated_at;
