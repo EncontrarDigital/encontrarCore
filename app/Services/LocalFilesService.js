@@ -6,6 +6,7 @@ const Config = use('Config')
 const Env = use('Env')
 const SettingsService = use('App/Services/SettingsService')
 const axios = require('axios')
+const { ObjectStorage, s3ConfigFromEnv } = require('./ObjectStorage')
 
 // Adicione esta linha
 global.Headers = require('node-fetch').Headers;
@@ -19,6 +20,42 @@ class LocalFilesService {
       { auth: { persistSession: false } }
     )
     this.settingsService = new SettingsService()
+    // Armazenamento novo (Backblaze B2 / S3). Sem variáveis S3_* fica tudo na Supabase.
+    const s3 = s3ConfigFromEnv()
+    this.s3 = s3 ? new ObjectStorage(s3) : null
+  }
+
+  /**
+   * Grava no armazenamento ativo (S3 se configurado, senão Supabase)
+   */
+  async putObject(path, body, contentType, cacheControl = '3600', upsert = true) {
+    if (this.s3) {
+      await this.s3.put(path, body, contentType)
+      return
+    }
+    const { error } = await this.supabase.storage
+      .from(this.getBucket())
+      .upload(path, body, { contentType, cacheControl, upsert })
+    if (error) throw new Error(error.message)
+  }
+
+  /**
+   * Apaga ficheiros do S3 (se configurado) e da Supabase. Nunca lança erro.
+   */
+  async removeObjects(paths) {
+    const valid = (paths || []).filter((p) => p && String(p).trim() !== '')
+    if (!valid.length) return
+    if (this.s3) {
+      for (const p of valid) {
+        await this.s3.delete(p).catch((e) => console.error(`Erro ao apagar do S3: ${p}`, e.message))
+      }
+    }
+    try {
+      const { error } = await this.supabase.storage.from(this.getBucket()).remove(valid)
+      if (error && !this.s3) console.error('Erro ao apagar da Supabase:', error.message)
+    } catch (e) {
+      if (!this.s3) console.error('Erro ao apagar da Supabase:', e.message)
+    }
   }
 
   /**
@@ -35,6 +72,15 @@ class LocalFilesService {
    * @returns {Promise<Buffer|null>} File buffer or null if error
    */
   async getPhoto(path) {
+    if (this.s3) {
+      try {
+        const data = await this.s3.get(path)
+        if (data) return data
+      } catch (error) {
+        console.warn(`Falha ao ler do S3 (${path}): ${error.message}`)
+      }
+      // Ficheiros antigos ainda podem estar só na Supabase
+    }
     try {
       // Get Supabase configuration
       const supabaseConfig = Config.get('supabase');
@@ -134,15 +180,9 @@ class LocalFilesService {
         .rotate() // auto-rotate based on EXIF
         .toBuffer()
 
-      const { error } = await this.supabase.storage
-        .from(this.getBucket())
-        .upload(filePath, jpegBuffer, {
-          contentType: 'image/jpeg',
-          cacheControl: '3600',
-          upsert: true,
-        })
-
-      if (error) {
+      try {
+        await this.putObject(filePath, jpegBuffer, 'image/jpeg', '3600', true)
+      } catch (error) {
         throw new Error(`Upload failed: ${error.message}`)
       }
 
@@ -195,15 +235,9 @@ class LocalFilesService {
         .jpeg({ quality: 80, mozjpeg: true })
         .toBuffer()
 
-      const { error } = await this.supabase.storage
-        .from(this.getBucket())
-        .upload(thumbnailPath, thumbnailBuffer, {
-          contentType: 'image/jpeg',
-          cacheControl: '3600',
-          upsert: true,
-        })
-
-      if (error) {
+      try {
+        await this.putObject(thumbnailPath, thumbnailBuffer, 'image/jpeg', '3600', true)
+      } catch (error) {
         throw new Error(`Thumbnail upload failed: ${error.message}`)
       }
 

@@ -136,19 +136,10 @@ class UsersController{
 
       console.log('🔍 [PROFILE PHOTO] Foto antiga:', oldPhotoUrl || 'nenhuma');
 
-      // Upload to Supabase
-      const Env = use('Env');
-      const { createClient } = require('@supabase/supabase-js');
-      
-      const supabaseUrl = Env.get('SUPABASE_URL');
-      const supabaseKey = Env.get('SUPABASE_KEY');
-      
-      if (!supabaseUrl || !supabaseKey) {
-        console.error('❌ [PROFILE PHOTO] Configuração Supabase não encontrada');
-        throw new Error('Configuração do Supabase não encontrada');
-      }
-
-      const supabase = createClient(supabaseUrl, supabaseKey);
+      // Upload para o armazenamento ativo (B2/S3 ou Supabase)
+      const LocalFilesService = use('App/Services/LocalFilesService');
+      const { mediaUrl } = require('../../../Helpers/MediaUrl');
+      const localFiles = new LocalFilesService();
 
       // Generate unique filename
       const timestamp = Date.now();
@@ -156,37 +147,13 @@ class UsersController{
       const fileName = `profile_${userId}_${timestamp}.${extension}`;
       const filePath = `profile-photos/${fileName}`;
 
-      console.log('☁️  [PROFILE PHOTO] Fazendo upload para Supabase:', filePath);
-
       // Read file buffer
       const fs = require('fs');
       const fileBuffer = fs.readFileSync(photo.tmpPath);
 
-      console.log('📦 [PROFILE PHOTO] Buffer lido:', fileBuffer.length, 'bytes');
+      await localFiles.putObject(filePath, fileBuffer, photo.type + '/' + photo.subtype, '3600', true);
 
-      // Upload to Supabase Storage (bucket: uploads)
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('uploads')
-        .upload(filePath, fileBuffer, {
-          contentType: photo.type + '/' + photo.subtype,
-          upsert: true
-        });
-
-      if (uploadError) {
-        console.error('❌ [PROFILE PHOTO] Erro no upload Supabase:', uploadError);
-        throw uploadError;
-      }
-
-      console.log('✅ [PROFILE PHOTO] Upload Supabase concluído:', uploadData);
-
-      // Get public URL
-      const { data: urlData } = supabase.storage
-        .from('uploads')
-        .getPublicUrl(filePath);
-
-      const photoUrl = urlData.publicUrl;
-
-      console.log('🔗 [PROFILE PHOTO] URL pública:', photoUrl);
+      const photoUrl = mediaUrl(filePath);
 
       // Update user record
       const updatedUser = await new UsersService().updatedUsers(userId, {
@@ -195,31 +162,11 @@ class UsersController{
 
       console.log('✅ [PROFILE PHOTO] Registro atualizado com sucesso');
 
-      // Deletar foto antiga do Supabase (se existir)
+      // Apagar a foto antiga (se for nossa)
       if (oldPhotoUrl && oldPhotoUrl.includes('profile-photos/')) {
-        try {
-          // Extrair o caminho do arquivo da URL
-          const urlParts = oldPhotoUrl.split('/uploads/');
-          if (urlParts.length > 1) {
-            const oldFilePath = urlParts[1];
-            
-            console.log('🗑️  [PROFILE PHOTO] Deletando foto antiga:', oldFilePath);
-
-            const { error: deleteError } = await supabase.storage
-              .from('uploads')
-              .remove([oldFilePath]);
-
-            if (deleteError) {
-              console.error('⚠️  [PROFILE PHOTO] Erro ao deletar foto antiga:', deleteError.message);
-              // Não bloqueia o fluxo se falhar a deleção
-            } else {
-              console.log('✅ [PROFILE PHOTO] Foto antiga deletada com sucesso');
-            }
-          }
-        } catch (deleteErr) {
-          console.error('⚠️  [PROFILE PHOTO] Erro ao processar deleção:', deleteErr.message);
-          // Não bloqueia o fluxo se falhar a deleção
-        }
+        let oldFilePath = oldPhotoUrl.slice(oldPhotoUrl.indexOf('profile-photos/')).split('?')[0];
+        try { oldFilePath = decodeURIComponent(oldFilePath); } catch (e) { /* fica como está */ }
+        await localFiles.removeObjects([oldFilePath]);
       }
 
       return response.ok({
