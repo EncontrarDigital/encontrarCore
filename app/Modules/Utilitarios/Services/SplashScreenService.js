@@ -46,16 +46,10 @@ class SplashScreenService {
         .rotate() // auto-rotate based on EXIF
         .toBuffer()
 
-      // Upload to Supabase
-      const { error } = await this.localFilesService.supabase.storage
-        .from(this.localFilesService.getBucket())
-        .upload(filePath, jpegBuffer, {
-          contentType: 'image/jpeg',
-          cacheControl: '3600',
-          upsert: true,
-        })
-
-      if (error) {
+      // Upload para o armazenamento ativo (B2/S3 ou Supabase)
+      try {
+        await this.localFilesService.putObject(filePath, jpegBuffer, 'image/jpeg', '3600', true)
+      } catch (error) {
         throw new Error(`Upload failed: ${error.message}`)
       }
 
@@ -195,13 +189,7 @@ class SplashScreenService {
    */
   async deleteImageFromSupabase(imagePath) {
     try {
-      const { error } = await this.localFilesService.supabase.storage
-        .from(this.localFilesService.getBucket())
-        .remove([imagePath])
-
-      if (error) {
-        console.error('Erro ao deletar imagem do Supabase:', error)
-      }
+      await this.localFilesService.removeObjects([imagePath])
     } catch (error) {
       console.error('Erro ao deletar imagem:', error)
       // Não lançar erro para não bloquear a operação principal
