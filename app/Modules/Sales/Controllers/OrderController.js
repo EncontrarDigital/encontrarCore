@@ -65,9 +65,17 @@ class OrderController{
    * @param {Response} ctx.response
    
    */
-  async show ({ params, response  }) {
+  async show ({ params, response, auth }) {
     const Id = params.id;
+    // antes era público e com ids seguidos: dava para ler todas as encomendas. Agora só o dono ou a equipa.
+    let user = null
+    try { user = auth.user || (await auth.getUser()) } catch (e) { user = null }
+    if (!user) return response.unauthorized()
     const data = await new OrderService().findOrderById(Id);
+    if (!data) return response.notFound()
+    const o = data.toJSON ? data.toJSON() : data
+    const owner = String(o.userId) === String(user.id) || (o.contactEmail && user.email && String(o.contactEmail).toLowerCase() === String(user.email).toLowerCase())
+    if (!owner && !['admin', 'manager'].includes(user.role)) return response.forbidden()
     return response.ok(data);
   }
 

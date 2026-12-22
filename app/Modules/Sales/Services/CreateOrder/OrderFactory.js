@@ -20,6 +20,13 @@ class OrderFactory {
     // 2. Validar pagamento
     const payment = await this._validateAndProcessPayment(orderData.payment)
 
+    // 2b. Validar itens: quantidade inteira ≥ 1, produto visível, aprovado e com stock (antes não era chamado)
+    for (const it of (orderData.items || [])) {
+      const q = Number(it.quantity)
+      if (!Number.isInteger(q) || q < 1) throw new Error('Quantidade inválida')
+    }
+    await this._validateAndProcessItems(orderData.items)
+
     // 3. Processar itens + calcular totais
     const pricing = await PricingService.calculate(
       orderData.items,
