@@ -4,6 +4,7 @@
     const ProductsRepository = use("App/Modules/Catalog/Repositories/ProductsRepository");
     const ShopService = use('App/Modules/Catalog/Services/ShopService')
     const TranslationHelper = use('App/Helpers/TranslationHelper')
+    const CatalogVisibility = use('App/Helpers/CatalogVisibility')
 
     class ProductsService{
         
@@ -30,6 +31,7 @@
       .where('visible', true)
       .where('approval_status', 'approved')
       .where('is_deleted', 0)
+      .whereNotIn('products.id', await CatalogVisibility.hiddenProductIds())
       .with('photos')
       
       const result = await query.paginate(options.page, options.perPage || 10);
@@ -89,6 +91,8 @@
         .first();
       
       let targetCategoryIds = [CategoryId];
+      const inactiveCategoryIds = await CatalogVisibility.inactiveCategoryIds();
+      const hiddenProductIds = await CatalogVisibility.hiddenProductIds();
       
       if (categoryInfo) {
         // Se for V2 e tiver v1_category_id, buscar produtos na categoria V1 e suas subcategorias
@@ -127,10 +131,12 @@
       .distinct('products.*')  // ← FIX: DISTINCT para evitar duplicatas
       .innerJoin('categories_products_products', 'categories_products_products.productsId', 'products.id')
       .where(function () {
-        this.whereIn('categories_products_products.categoriesId', targetCategoryIds)
+        // categoria desativada (ou subcategoria de uma desativada): sem produtos
+        this.whereIn('categories_products_products.categoriesId', targetCategoryIds.filter((id) => !inactiveCategoryIds.includes(Number(id))))
         this.where('products.is_deleted', 0)
         this.where('products.visible', true)
         this.where('products.approval_status', 'approved')
+        this.whereNotIn('products.id', hiddenProductIds)
       })
       .with('photos')
       
@@ -269,6 +275,7 @@
         isVisible: filters.input("isVisible") !== undefined ? filters.input("isVisible") : true
       };
   
+      const hiddenProductIds = ownerView ? [] : await CatalogVisibility.hiddenProductIds();
       let query = new ProductsRepository()
         .findAll(search, options) 
         .where(function () {
@@ -277,6 +284,7 @@
           if (!ownerView) {
             this.where('visible', true)
             this.where('approval_status', 'approved')
+            this.whereNotIn('products.id', hiddenProductIds)
           } else if (options.isVisible) {
             this.where('visible', true)
           }
@@ -322,6 +330,8 @@
         isVisible: filters.input("isVisible") !== undefined ? filters.input("isVisible") : true
       };
       
+      const inactiveCategoryIds = await CatalogVisibility.inactiveCategoryIds();
+      const hiddenProductIds = await CatalogVisibility.hiddenProductIds();
       // Use DISTINCT para evitar duplicatas causadas pelo innerJoin
       let query = new ProductsRepository()
         .findAll(search, options, selectColumn)
@@ -333,6 +343,8 @@
           this.where('products.is_deleted', 0)
           this.where('products.visible', true)
           this.where('products.approval_status', 'approved')
+          this.whereNotIn('categories.id', inactiveCategoryIds)
+          this.whereNotIn('products.id', hiddenProductIds)
         })
         .with('photos')
       
