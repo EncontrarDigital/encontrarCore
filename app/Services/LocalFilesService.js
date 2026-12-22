@@ -32,12 +32,33 @@ class LocalFilesService {
   async putObject(path, body, contentType, cacheControl = '3600', upsert = true) {
     if (this.s3) {
       await this.s3.put(path, body, contentType)
+      await this.warmMediaCache(path, body, contentType)
       return
     }
     const { error } = await this.supabase.storage
       .from(this.getBucket())
       .upload(path, body, { contentType, cacheControl, upsert })
     if (error) throw new Error(error.message)
+  }
+
+  /**
+   * Grava também no KV do Worker de media a foto acabada de enviar para a B2, para aparecer logo sem gastar
+   * leituras da B2 (plano grátis: 2500/dia). Sem MEDIA_WRITE_TOKEN não faz nada; se falhar, o Worker lê da B2.
+   */
+  async warmMediaCache(path, body, contentType) {
+    const token = (process.env.MEDIA_WRITE_TOKEN || '').trim()
+    if (!token || !(process.env.MEDIA_PUBLIC_BASE_URL || '').trim()) return
+    try {
+      const res = await axios.put(mediaUrl(path), body, {
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': contentType },
+        timeout: 15000,
+        maxBodyLength: 25 * 1024 * 1024,
+        validateStatus: () => true
+      })
+      if (res.status >= 300) console.warn(`[media] KV ${res.status} para ${path}`)
+    } catch (e) {
+      console.warn(`[media] KV falhou para ${path}: ${e.message}`)
+    }
   }
 
   /**
