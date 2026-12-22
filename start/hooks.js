@@ -29,3 +29,8 @@ hooks.after.providersRegistered(() => {
   const existsFn = use('App/Validators/Custom/exists')
   Validator.extend('exists', existsFn)
 })
+
+// Perfis e permissões: regista as rotas "role:..." do Core no catálogo partilhado com a API Nest
+hooks.after.httpServer(() => {
+  use('App/Helpers/Permissions').ensureCatalog().catch((e) => console.warn(`[Permissões] catálogo do Core: ${e.message}`))
+})
