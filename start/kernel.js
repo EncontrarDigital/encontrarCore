@@ -26,6 +26,7 @@ const globalMiddleware = [
   'Adonis/Acl/Init',
   'App/Middleware/PlatformTracker',  // Tracking de plataforma (Android/iOS/Web)
   'App/Middleware/LocaleMiddleware',  // Detecção de idioma para traduções
+  'App/Middleware/HideCostFields',  // custo e comissão dos produtos só para a equipa
   'App/Middleware/ErrorHandler'  // Middleware de tratamento de erros (deve ser o último)
 ]
 
