@@ -299,9 +299,15 @@ class ProductsController{
    * @param {Request} ctx.request
    * @param {Response} ctx.response
    */
-  async destroy ({ params, response }) { 
+  async destroy ({ params, response, auth }) { 
     try {
       const Id = params.id;
+      // só o lojista dono do produto ou a equipa (antes qualquer utilizador com login apagava)
+      const current = await new ProductsService().findProductsById(Id);
+      if (!current) return response.notFound({ message: 'Product not found' });
+      if (!(await isOwnerOrStaff(auth, current.shopId))) {
+        return response.forbidden({ message: 'Sem permissão para apagar este produto' });
+      }
       const data = await new ProductsService().deleteTemporarilyProducts(Id);
       
       // Garantir que data é um objeto simples

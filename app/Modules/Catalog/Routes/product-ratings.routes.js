@@ -14,7 +14,7 @@ module.exports = function (ApiRoute, Route) {
     .namespace('App/Modules/Catalog/Controllers')
   
   // Criar avaliação (autenticado ou anônimo)
-  Route.post('/api/products/:id/ratings', 'ProductRatingController.store')
+  Route.post('/api/products/:id/ratings', 'ProductRatingController.store').middleware(['auth'])
     .namespace('App/Modules/Catalog/Controllers')
   
   // Atualizar avaliação (autenticado)

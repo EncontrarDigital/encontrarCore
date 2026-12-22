@@ -2,13 +2,13 @@
 module.exports = (ApiRoute, Route) => {
   // Protected routes
   ApiRoute(() => {
-    Route.get("/", "NotificationController.index");
-    Route.post("/", "NotificationController.store");
-    Route.get("/:id", "NotificationController.show");
+    Route.get("/", "NotificationController.index").middleware(["role:admin"]);
+    Route.post("/", "NotificationController.store").middleware(["role:admin"]);
+    Route.get("/:id", "NotificationController.show").middleware(["role:admin"]);
     Route.put("/:id", "NotificationController.readNotification");
     Route.put("/read/all-notifications", "NotificationController.readAllNotifications");
-    Route.put("/:id", "NotificationController.update");
-    Route.delete("/:id", "NotificationController.destroy");
+    Route.put("/:id", "NotificationController.update").middleware(["role:admin"]);
+    Route.delete("/:id", "NotificationController.destroy").middleware(["role:admin"]);
     // Firebase Push Notifications Routes
     Route.post("/device-token/register", "DeviceTokenController.register");
     Route.post("/device-token/unregister", "DeviceTokenController.unregister");
@@ -30,5 +30,5 @@ module.exports = (ApiRoute, Route) => {
     Route.get("/tokens/:userId", "NotificationTestController.getUserTokens");
     Route.post("/register-test-token", "NotificationTestController.registerTestToken");
     Route.get("/firebase-status", "NotificationTestController.getFirebaseStatus");
-  }, 'notifications/test').namespace("App/Modules/Notification/Controllers/Http");
+  }, 'notifications/test').namespace("App/Modules/Notification/Controllers/Http").middleware(['auth', 'role:admin']); // antes sem login nenhum
 }

@@ -17,17 +17,17 @@ module.exports = function (ApiRoute, Route) {
   // Criar novo endereço
   // POST /api/addresses
   // Body: { name, price, latitude, longitude, radius_km, is_zone, visible }
-  Route.post('/api/addresses', 'AddressController.store')
+  Route.post('/api/addresses', 'AddressController.store').middleware(['auth', 'role:admin'])
     .namespace('App/Modules/Utilitarios/Controllers')
   
   // Atualizar endereço existente
   // PUT /api/addresses/:id
   // Body: { name, price, latitude, longitude, radius_km, is_zone, visible }
-  Route.put('/api/addresses/:id', 'AddressController.update')
+  Route.put('/api/addresses/:id', 'AddressController.update').middleware(['auth', 'role:admin'])
     .namespace('App/Modules/Utilitarios/Controllers')
   
   // Deletar endereço
   // DELETE /api/addresses/:id
-  Route.delete('/api/addresses/:id', 'AddressController.destroy')
+  Route.delete('/api/addresses/:id', 'AddressController.destroy').middleware(['auth', 'role:admin'])
     .namespace('App/Modules/Utilitarios/Controllers')
 }

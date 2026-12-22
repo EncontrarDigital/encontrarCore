@@ -26,6 +26,6 @@ module.exports = function (ApiRoute, Route) {
   
   // PUT /api/delivery/settings/:key - Atualizar configuração
   // Body: { value: "novo_valor" }
-  Route.put('/api/delivery/settings/:key', 'DeliverySettingsController.update')
+  Route.put('/api/delivery/settings/:key', 'DeliverySettingsController.update').middleware(['auth', 'role:admin'])
     .namespace('App/Modules/Utilitarios/Controllers')
 }
