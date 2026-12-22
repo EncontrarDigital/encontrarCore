@@ -8,6 +8,30 @@ class ProductRatingController {
    * GET /api/products/:id/ratings
    * Buscar avaliações de um produto
    */
+  /**
+   * GET /api/ratings/summary?ids=1,2,3 → { data: { "1": { avg: 4.5, count: 2 }, ... } }
+   * Antes cada cartão de produto pedia as suas avaliações (dezenas de pedidos por página).
+   */
+  async summary({ request, response }) {
+    const ids = String(request.input('ids') || '')
+      .split(',')
+      .map((x) => parseInt(x, 10))
+      .filter((x) => Number.isInteger(x) && x > 0)
+      .slice(0, 200)
+    if (!ids.length) return response.status(200).json({ data: {} })
+    const Database = use('Database')
+    const rows = await Database.table('product_ratings')
+      .whereIn('productId', ids)
+      .groupBy('productId')
+      .select('productId')
+      .avg('rating as avg')
+      .count('* as count')
+    const data = {}
+    rows.forEach((r) => { data[r.productId] = { avg: Math.round(Number(r.avg) * 10) / 10, count: Number(r.count) } })
+    response.header('Cache-Control', 'public, max-age=300')
+    return response.status(200).json({ data })
+  }
+
   async index({ params, response }) {
     try {
       const service = new ProductRatingService()
