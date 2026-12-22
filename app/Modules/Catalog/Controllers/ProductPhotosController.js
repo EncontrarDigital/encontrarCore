@@ -4,6 +4,27 @@ const ProductPhotosService = use('App/Modules/Catalog/Services/ProductPhotosServ
 const NotFoundException = use('App/Exceptions/NotFoundException')
 const FileNotFoundException = use('App/Exceptions/FileNotFoundException')
 
+
+/**
+ * Só o lojista dono do produto ou a equipa (admin/manager) mexe nas fotos. Antes estas rotas estavam abertas
+ * sem login. Uma alteração feita pelo lojista volta a pedir aprovação.
+ */
+async function canEditPhotos (auth, productId) {
+  const user = auth.user
+  if (!user) return false
+  if (['admin', 'manager'].includes(user.role)) return true
+  if (user.role !== 'sales') return false
+  const row = await use('Database').table('products as p').leftJoin('shops as s', 's.id', 'p.shopId')
+    .where('p.id', productId).select('s.userId as owner').first()
+  return !!row && String(row.owner) === String(user.id)
+}
+async function resubmitIfSales (auth, productId) {
+  if (auth.user && auth.user.role === 'sales') {
+    await use('Database').table('products').where('id', productId).whereNot('approval_status', 'pending')
+      .update({ approval_status: 'pending', rejection_reason: null })
+  }
+}
+
 class ProductPhotosController {
   constructor() {
     this.productPhotosService = new ProductPhotosService()
@@ -103,9 +124,10 @@ class ProductPhotosController {
    * Add photo to product
    * POST /api/products/:productId/photos
    */
-  async store({ params, request, response }) {
+  async store({ params, request, response, auth }) {
     try {
       const { productId } = params
+      if (!(await canEditPhotos(auth, productId))) return response.forbidden({ message: 'Sem permissão para alterar este produto' })
       const file = request.file('photo', {
         types: ['image'],
         size: '20mb'
@@ -116,6 +138,7 @@ class ProductPhotosController {
       }
 
       const product = await this.productPhotosService.addProductPhoto(productId, file)
+      await resubmitIfSales(auth, productId)
       return response.created(product)
     } catch (error) {
       if (error instanceof NotFoundException) {
@@ -129,9 +152,10 @@ class ProductPhotosController {
    * Create product photo (original version)
    * POST /api/products/:productId/photos/original
    */
-  async createOriginal({ params, request, response }) {
+  async createOriginal({ params, request, response, auth }) {
     try {
       const { productId } = params
+      if (!(await canEditPhotos(auth, productId))) return response.forbidden({ message: 'Sem permissão para alterar este produto' })
       const file = request.file('photo', {
         types: ['image'],
         size: '20mb'
@@ -156,10 +180,12 @@ class ProductPhotosController {
    * Delete product photo
    * DELETE /api/products/:productId/photos/:photoId
    */
-  async destroy({ params, response }) {
+  async destroy({ params, response, auth }) {
     try {
       const { productId, photoId } = params
+      if (!(await canEditPhotos(auth, productId))) return response.forbidden({ message: 'Sem permissão para alterar este produto' })
       const product = await this.productPhotosService.deleteProductPhoto(productId, photoId)
+      await resubmitIfSales(auth, productId)
       return response.ok(product, { message: 'Foto eliminada com sucesso' })
     } catch (error) {
       if (error instanceof NotFoundException) {
