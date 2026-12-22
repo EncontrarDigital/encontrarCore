@@ -15,6 +15,8 @@ hooks.after.providersBooted(() => {
 
   responses.forEach((res) => {
     Response.macro(res.name, function (data, overrideDefaults = { status: null, message: null }) {
+      // custo e comissão dos produtos só para a equipa (marcado pelo middleware HideCostFields)
+      if (this._hideCost) data = require('../app/Helpers/StripCost').stripCost(data)
       this.status(overrideDefaults.status || res.status).json({
         statusCode: overrideDefaults.status || res.status,
         message: overrideDefaults.message || res.defaultMessage,
