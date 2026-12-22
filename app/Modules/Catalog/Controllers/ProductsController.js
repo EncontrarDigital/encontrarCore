@@ -5,6 +5,7 @@
 /** @typedef {import('@adonisjs/framework/src/Response')} Response */
 /** @typedef {import('@adonisjs/framework/src/View')} View */
 const ProductsService = use('App/Modules/Catalog/Services/ProductsService')
+const CatalogVisibility = use('App/Helpers/CatalogVisibility')
 const TranslationHelper = use('App/Helpers/TranslationHelper')
 const ShopService = use('App/Modules/Catalog/Services/ShopService')
 
@@ -116,7 +117,7 @@ class ProductsController{
     }
 
     // produto oculto, por aprovar ou rejeitado: só o lojista dono ou a equipa o veem
-    const isPublic = data.visible && (data.approval_status || 'approved') === 'approved';
+    const isPublic = data.visible && (data.approval_status || 'approved') === 'approved' && !(await CatalogVisibility.isProductHidden(data.id));
     if (!isPublic && !(await isOwnerOrStaff(auth, data.shopId))) {
       return response.notFound({ message: 'Product not found' });
     }
