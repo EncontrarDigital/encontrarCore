@@ -59,7 +59,11 @@ async function ensureCatalog () {
         if (known.has(c.key)) continue
         // funcionalidade nova (o catálogo já existia): nasce bloqueada até o super admin a libertar no ecrã
         // só depois da primeira vez do Core neste ambiente (as chaves da Nest não contam)
-        if ([...known].some((k) => k.startsWith('Core.'))) {
+        // e só se o recurso for novo (ex.: /api/campanhas): uma rota antiga que passou a ter perfil (ex.: /api/users)
+        // não é funcionalidade nova e não pode ficar bloqueada
+        const res = (k) => (k.split(' ')[1] || '').split('/')[2] || ''
+        const knownRes = new Set([...known].filter((k) => k.startsWith('Core.')).map(res))
+        if ([...known].some((k) => k.startsWith('Core.')) && !knownRes.has(res(c.key))) {
           await Database.raw('UPDATE permissions_catalog SET super_admin_only = true WHERE key = ? AND super_admin_only IS NULL', [c.key])
         }
         for (const role of c.roles) {
