@@ -27,7 +27,15 @@
     }
 
     async resetPassword(token,password) {
-        const valid_token = (await this.#resetPasswordRepo.findAll().where('token', token).first()).toJSON();
+        const found = await this.#resetPasswordRepo.findAll().where('token', token).first();
+        if (!found) return { statusCode: 404 }
+        const valid_token = found.toJSON();
+        // o pedido de recuperação vale 1 hora
+        const created = new Date(valid_token.created_at || valid_token.created || 0).getTime()
+        if (created && Date.now() - created > 60 * 60 * 1000) {
+          await Database.raw('DELETE FROM reset_passwords WHERE id = ?', [valid_token.id])
+          return { statusCode: 404 }
+        }
         const user = await this.findUserByEmail(valid_token.email);
 
             if(valid_token){
@@ -38,6 +46,8 @@
     }
 
     async SendEmailRecoverPassword(email,link) {
+    // o link do email nunca vem do pedido (dava para mandar o token da vítima para um site do atacante)
+    link = (process.env.RESET_PASSWORD_LINK || '').trim() || 'https://portal-api.encontrarshopping.com/api/resetpassword/reset-password-page';
     const user = await this.findUserByEmail(email);
     if (!user) throw new NotFoundException("Caro utilizador Lamentamos informar que  este email não foi encontrado, por favor contacte a equipa de suporte!");
      const valid_email = await this.#resetPasswordRepo.findAll().where('email', email).first();

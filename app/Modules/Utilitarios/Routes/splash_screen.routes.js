@@ -7,12 +7,12 @@ module.exports = (ApiRoute, Route) => {
   // Rotas protegidas (para admin)
   ApiRoute(() => {
     Route.get("/", "SplashScreenController.index");
-    Route.post("/", "SplashScreenController.store");
+    Route.post("/", "SplashScreenController.store").middleware(['auth', 'role:admin']);
     Route.get("/:id", "SplashScreenController.show");
-    Route.put("/:id", "SplashScreenController.update");
-    Route.delete("/:id", "SplashScreenController.destroy");
-    Route.patch("/:id/toggle", "SplashScreenController.toggle");
-    Route.post("/reorder", "SplashScreenController.reorder");
+    Route.put("/:id", "SplashScreenController.update").middleware(['auth', 'role:admin']);
+    Route.delete("/:id", "SplashScreenController.destroy").middleware(['auth', 'role:admin']);
+    Route.patch("/:id/toggle", "SplashScreenController.toggle").middleware(['auth', 'role:admin']);
+    Route.post("/reorder", "SplashScreenController.reorder").middleware(['auth', 'role:admin']);
   }, "splash-screens")
     .namespace('App/Modules/Utilitarios/Controllers')
     .middleware(["auth"]);

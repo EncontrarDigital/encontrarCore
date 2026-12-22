@@ -46,8 +46,12 @@ class UsersController{
    * @param {Response} ctx.response
    
    */
-  async show ({ params, response  }) {
+  async show ({ params, response, auth }) {
     const Id = params.id;
+    // só a própria conta (ou a equipa admin)
+    if (!auth.user || (String(auth.user.id) !== String(Id) && auth.user.role !== 'admin')) {
+      return response.forbidden({ message: 'Sem permissão' })
+    }
     const data = await new UsersService().findUsersById(Id);
     return response.ok(data);
   }
@@ -60,9 +64,14 @@ class UsersController{
    * @param {Request} ctx.request
    * @param {Response} ctx.response
    */
-  async update ({ params, request, response }) {
-    const ModelPayload = request.all();
+  async update ({ params, request, response, auth }) {
     const Id = params.id;
+    // só a própria conta (ou um admin) e só estes campos: nunca perfil, password, bloqueio ou eliminação
+    if (!auth.user || (String(auth.user.id) !== String(Id) && auth.user.role !== 'admin')) {
+      return response.forbidden({ message: 'Sem permissão' })
+    }
+    const ModelPayload = request.only(['firstName', 'lastName', 'email', 'default_phone', 'default_payment', 'default_city', 'default_address']);
+    Object.keys(ModelPayload).forEach((k) => ModelPayload[k] === undefined && delete ModelPayload[k]);
     const data = await new UsersService().updatedUsers(Id, ModelPayload);
     return response.ok(data, {message: "Registo actualizado com sucesso"});
   }
