@@ -58,7 +58,8 @@ async function ensureCatalog () {
         )
         if (known.has(c.key)) continue
         // funcionalidade nova (o catálogo já existia): nasce bloqueada até o super admin a libertar no ecrã
-        if (known.size > 0) {
+        // só depois da primeira vez do Core neste ambiente (as chaves da Nest não contam)
+        if ([...known].some((k) => k.startsWith('Core.'))) {
           await Database.raw('UPDATE permissions_catalog SET super_admin_only = true WHERE key = ? AND super_admin_only IS NULL', [c.key])
         }
         for (const role of c.roles) {
