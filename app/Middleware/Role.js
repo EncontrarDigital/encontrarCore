@@ -23,6 +23,8 @@ class Role {
         await Permissions.ensureCatalog()
         const key = Permissions.keyFor(request.method(), request.url())
         if (key) {
+          // funcionalidade não libertada pelo super admin: invisível, também em modo sombra
+          if (await Permissions.isLocked(key)) return response.notFound()
           const neu = await Permissions.has(auth.user, key)
           if (Permissions.mode() === 'enforce') allowed = neu
           else if (neu !== old) Permissions.recordDivergence(String(auth.user.role), key, old, neu)

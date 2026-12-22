@@ -57,6 +57,11 @@ async function ensureCatalog () {
           [c.key, 'Core (website, apps e app do lojista)', c.label, c.roles.join(',')]
         )
         if (known.has(c.key)) continue
+        // funcionalidade nova (o catálogo já existia): nasce bloqueada até o super admin a libertar no ecrã
+        // só depois da primeira vez do Core neste ambiente (as chaves da Nest não contam)
+        if ([...known].some((k) => k.startsWith('Core.'))) {
+          await Database.raw('UPDATE permissions_catalog SET super_admin_only = true WHERE key = ? AND super_admin_only IS NULL', [c.key])
+        }
         for (const role of c.roles) {
           const pid = idByKey.get(role)
           if (pid) await Database.raw('INSERT INTO profile_permissions (profile_id, permission) VALUES (?, ?) ON CONFLICT DO NOTHING', [pid, c.key])
@@ -72,6 +77,7 @@ async function ensureCatalog () {
 }
 
 async function load () {
+  const lockedRows = (await Database.raw('SELECT key FROM permissions_catalog WHERE super_admin_only').catch(() => ({ rows: [] }))).rows
   const [perms, profiles, users, overrides] = await Promise.all([
     Database.raw('SELECT profile_id, permission FROM profile_permissions'),
     Database.raw('SELECT id, key FROM profiles'),
@@ -95,7 +101,8 @@ async function load () {
     profilePerms,
     profileByKey: new Map(profiles.rows.map((p) => [p.key, Number(p.id)])),
     userProfile: new Map(users.rows.map((u) => [Number(u.id), Number(u.profile_id)])),
-    overrides: ov
+    overrides: ov,
+    locked: new Set(lockedRows.map((r) => r.key))
   }
 }
 
@@ -106,7 +113,9 @@ async function get () {
 }
 
 async function has (user, key) {
+  if (isSuperAdmin(user)) return true
   const s = await get()
+  if (s.locked.has(key)) return false
   const o = s.overrides.get(Number(user.id))
   if (o && o.has(key)) return o.get(key)
   const pid = s.userProfile.get(Number(user.id)) || s.profileByKey.get(String(user.role))
@@ -121,6 +130,11 @@ function keyFor (method, url) {
   return c ? c.key : null
 }
 
+async function isLocked (key) {
+  const s = await get()
+  return s.locked.has(key)
+}
+
 function recordDivergence (role, key, old, neu) {
   const k = `${role}|${key}`
   const cur = divergences.get(k)
@@ -128,4 +142,4 @@ function recordDivergence (role, key, old, neu) {
   if (!cur) console.warn(`[Permissões] Modo sombra: ${role} em ${key} → antes ${old ? 'permitido' : 'negado'}, novo ${neu ? 'permitido' : 'negado'}`)
 }
 
-module.exports = { mode, isSuperAdmin, ensureCatalog, has, keyFor, recordDivergence, divergences }
+module.exports = { mode, isSuperAdmin, ensureCatalog, has, isLocked, keyFor, recordDivergence, divergences }
