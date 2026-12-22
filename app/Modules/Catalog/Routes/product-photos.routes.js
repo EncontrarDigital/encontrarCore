@@ -11,11 +11,11 @@ module.exports = (ApiRoute, Route) =>
     Route.get("/:productId/photos/:photoId", "ProductPhotosController.show");
     
     // Add photo to product
-    Route.post("/:productId/photos", "ProductPhotosController.store");
+    Route.post("/:productId/photos", "ProductPhotosController.store").middleware(['auth']);
     
     // Create original product photo
-    Route.post("/:productId/photos/original", "ProductPhotosController.createOriginal");
+    Route.post("/:productId/photos/original", "ProductPhotosController.createOriginal").middleware(['auth']);
     
     // Delete product photo
-    Route.delete("/:productId/photos/:photoId", "ProductPhotosController.destroy");
+    Route.delete("/:productId/photos/:photoId", "ProductPhotosController.destroy").middleware(['auth']);
   }, 'products').namespace("App/Modules/Catalog/Controllers");

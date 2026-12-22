@@ -264,7 +264,18 @@ class ProductsController{
       if (!(await isOwnerOrStaff(auth, current.shopId))) {
         return response.forbidden({ message: 'Sem permissão para alterar este produto' });
       }
+      const isSales = auth.user && auth.user.role === 'sales'
+      if (isSales) {
+        // o lojista não define o preço de venda nem a comissão (vêm do preço de compra + margem da loja)
+        delete ModelPayload.price
+        delete ModelPayload.comission
+      }
       const data = await new ProductsService().updatedProducts(Id, ModelPayload);
+      if (isSales) {
+        // qualquer alteração do lojista (incluindo stock) volta a pedir aprovação (decisão do produto, 2026-12-22)
+        await use('Database').table('products').where('id', Id).whereNot('approval_status', 'pending')
+          .update({ approval_status: 'pending', rejection_reason: null })
+      }
       
       // Garantir que data é um objeto simples
       const productData = data.toJSON ? data.toJSON() : data;
