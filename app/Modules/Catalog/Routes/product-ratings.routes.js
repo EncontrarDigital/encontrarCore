@@ -1,6 +1,10 @@
 'use strict'
 
 module.exports = function (ApiRoute, Route) {
+  // Média e número de avaliações de vários produtos num só pedido (cartões das listas do website)
+  Route.get('/api/ratings/summary', 'ProductRatingController.summary')
+    .namespace('App/Modules/Catalog/Controllers')
+
   // Buscar avaliações de um produto (público)
   Route.get('/api/products/:id/ratings', 'ProductRatingController.index')
     .namespace('App/Modules/Catalog/Controllers')
