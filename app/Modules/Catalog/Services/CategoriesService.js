@@ -5,6 +5,13 @@
     const LocalFilesService = use("App/Services/LocalFilesService");
     const NotFoundException = use("App/Exceptions/NotFoundException");
     const TranslationHelper = use("App/Helpers/TranslationHelper");
+    const CatalogVisibility = use("App/Helpers/CatalogVisibility");
+
+    /** Esconde categorias desativadas (e as V2 que apontam para uma V1 desativada) */
+    const onlyActive = (ids) => function () {
+      this.whereNotIn('categories.id', ids)
+      this.where(function () { this.whereNull('categories.v1_category_id').orWhereNotIn('categories.v1_category_id', ids) })
+    };
 
     class CategoriesService{
         
@@ -37,8 +44,10 @@
         versions: versions // Passar array de versões
       };
   
+      const inactiveIds = await CatalogVisibility.inactiveCategoryIds();
       let query = this.categoriesRepository
         .findAll(search, options)
+        .where(onlyActive(inactiveIds))
         .whereIn('category_version', versions) // ← Mudança: whereIn em vez de where
         .where(function () {
           if (options.default) {
@@ -113,6 +122,10 @@
           .first();
       }
       
+      if (category && (await CatalogVisibility.isCategoryInactive(category.id) || (category.v1_category_id && await CatalogVisibility.isCategoryInactive(category.v1_category_id)))) {
+        category = null;
+      }
+      
       if (!category) {
         console.log(`❌ [CategoriesService] Categoria não encontrada: "${seoSlug}"`);
         throw new NotFoundException(`Category with seo_slug/slug "${seoSlug}" not found`);
@@ -157,8 +170,8 @@
       const categoriesResult = await this.categoriesRepository
         .findAll(search, options, selectColumn)
         .where('category_version', version) // Filtrar por versão
-        .where((query) => {
-        }).fetch();
+        .where(onlyActive(await CatalogVisibility.inactiveCategoryIds()))
+        .fetch();
 
         const categories = categoriesResult.toJSON();
         
@@ -219,7 +232,8 @@
 
       let query = this.categoriesRepository
         .findAll('', { isPaginate: false }, selectColumn)
-        .where('parentCategoryId', parentCategoryId);
+        .where('parentCategoryId', parentCategoryId)
+        .where(onlyActive(await CatalogVisibility.inactiveCategoryIds()));
       
       // Apenas filtrar por versão se especificada explicitamente
       if (version) {
