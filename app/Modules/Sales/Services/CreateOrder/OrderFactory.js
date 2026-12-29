@@ -8,7 +8,7 @@ const DeliveryMethodRepository = use('App/Modules/Sales/Repositories/DeliveryMet
 const OrderDeliveriesRepository = use('App/Modules/Sales/Repositories/OrderDeliveriesRepository')
 const PaymentMethodRepository = use('App/Modules/Sales/Repositories/PaymentMethodRepository')
 const AddressRepository = use("App/Modules/Utilitarios/Repositories/AddressesRepository");
-const ProductRepository = use("App/Modules/Catalog/Repositories/ProductRepository");
+const ProductRepository = use("App/Modules/Catalog/Repositories/ProductsRepository");
 
 class OrderFactory {
   async create (orderData, userId, trx, request = null) {
